@@ -29,21 +29,20 @@ jobs:
         run: python3 verification/oracle.py target/release/compact-plan
       - name: Measure planning throughput
         run: target/release/examples/throughput
-      - name: Exercise the offline report in Chrome
-        run: python3 verification/report.py target/release/compact-plan reports
-      - name: Capture the sample output
-        run: |
-          echo BEGIN_PREVIEW
-          base64 -w 1500 reports/preview.png
-          echo END_PREVIEW
-          echo BEGIN_REPORT
-          cat reports/compact-report.json
-          echo END_REPORT
       - name: Verify row preservation using scratch Parquet files
         run: |
           python3 -m venv "$RUNNER_TEMP/arrow"
           "$RUNNER_TEMP/arrow/bin/pip" install --only-binary=:all: pyarrow==26.0.1 numpy==2.4.3
           "$RUNNER_TEMP/arrow/bin/python" verification/parquet.py target/release/compact-plan
+      - name: Exercise the offline report in Chrome
+        run: python3 verification/report.py target/release/compact-plan reports
+      - name: Save the example and interactive report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compact-example
+          path: reports/
+          if-no-files-found: error
+          retention-days: 7
 
   windows:
     runs-on: windows-latest
