@@ -1,4 +1,4 @@
-"""Run a round trip on real scratch files. Requires pyarrow==21.0.0."""
+"""Run a round trip on scratch files with pyarrow==26.0.1 and numpy==2.4.3."""
 
 import json
 from pathlib import Path

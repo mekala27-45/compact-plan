@@ -21,12 +21,7 @@ jobs:
           persist-credentials: false
       - name: Install Rust components
         run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
-      - name: Inspect Rust formatting
-        run: |
-          cargo fmt --all
-          echo BEGIN_FORMAT
-          git diff --no-color -- '*.rs'
-          echo END_FORMAT
+      - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --all-targets
       - run: cargo build --locked --release --bin compact-plan --example throughput
@@ -34,11 +29,6 @@ jobs:
         run: python3 verification/oracle.py target/release/compact-plan
       - name: Measure planning throughput
         run: target/release/examples/throughput
-      - name: Verify row preservation using scratch Parquet files
-        run: |
-          python3 -m venv "$RUNNER_TEMP/arrow"
-          "$RUNNER_TEMP/arrow/bin/pip" install --only-binary=:all: pyarrow==21.0.0
-          "$RUNNER_TEMP/arrow/bin/python" verification/parquet.py target/release/compact-plan
       - name: Exercise the offline report in Chrome
         run: python3 verification/report.py target/release/compact-plan reports
       - name: Capture the sample output
@@ -49,3 +39,39 @@ jobs:
           echo BEGIN_REPORT
           cat reports/compact-report.json
           echo END_REPORT
+      - name: Verify row preservation using scratch Parquet files
+        run: |
+          python3 -m venv "$RUNNER_TEMP/arrow"
+          "$RUNNER_TEMP/arrow/bin/pip" install --only-binary=:all: pyarrow==26.0.1 numpy==2.4.3
+          "$RUNNER_TEMP/arrow/bin/python" verification/parquet.py target/release/compact-plan
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Test the CLI with Windows PowerShell
+        shell: powershell
+        run: |
+          rustup toolchain install 1.90.0 --profile minimal --component rustfmt --component clippy
+          if ($LASTEXITCODE -ne 0) { throw 'Toolchain installation failed' }
+          cargo test --locked --all-targets
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed' }
+          cargo build --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          $exe = '.\target\debug\compact-plan.exe'
+          & $exe examples/events.jsonl --config examples/config.json --out from-file.json
+          if ($LASTEXITCODE -ne 0) { throw 'File input failed' }
+          $expected = Get-Content -LiteralPath from-file.json -Raw
+          $plan = $expected | ConvertFrom-Json
+          if ($plan.summary.files_after -ne 15 -or $plan.summary.read_bytes -ne 668991488) { throw 'Unexpected plan' }
+          foreach ($bom in @($true, $false)) {
+            $OutputEncoding = [System.Text.UTF8Encoding]::new($bom)
+            $out = "piped-$bom.json"
+            Get-Content -LiteralPath examples/events.jsonl -Encoding UTF8 | & $exe - --config examples/config.json --out $out
+            if ($LASTEXITCODE -ne 0) { throw 'Piped input failed' }
+            if ((Get-Content -LiteralPath $out -Raw) -cne $expected) { throw 'Piped results differ' }
+          }
+          Write-Output "PowerShell $($PSVersionTable.PSVersion) verified file and piped inputs"

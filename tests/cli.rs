@@ -111,6 +111,15 @@ fn html_keeps_untrusted_paths_inside_json() {
     assert!(output.status.success());
     let html = String::from_utf8(output.stdout).unwrap();
     assert!(!html.contains("<script>alert(1)"));
-    let embedded = html.split_once("id=\"data\">").unwrap().1.split_once("</script>").unwrap().0;
-    assert_eq!(serde_json::from_str::<Value>(embedded).unwrap(), json(&["-"], input));
+    let embedded = html
+        .split_once("id=\"data\">")
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0;
+    assert_eq!(
+        serde_json::from_str::<Value>(embedded).unwrap(),
+        json(&["-"], input)
+    );
 }
