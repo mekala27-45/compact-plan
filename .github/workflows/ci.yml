@@ -34,3 +34,18 @@ jobs:
         run: python3 verification/oracle.py target/release/compact-plan
       - name: Measure planning throughput
         run: target/release/examples/throughput
+      - name: Verify row preservation using scratch Parquet files
+        run: |
+          python3 -m venv "$RUNNER_TEMP/arrow"
+          "$RUNNER_TEMP/arrow/bin/pip" install --only-binary=:all: pyarrow==21.0.0
+          "$RUNNER_TEMP/arrow/bin/python" verification/parquet.py target/release/compact-plan
+      - name: Exercise the offline report in Chrome
+        run: python3 verification/report.py target/release/compact-plan reports
+      - name: Capture the sample output
+        run: |
+          echo BEGIN_PREVIEW
+          base64 -w 1500 reports/preview.png
+          echo END_PREVIEW
+          echo BEGIN_REPORT
+          cat reports/compact-report.json
+          echo END_REPORT

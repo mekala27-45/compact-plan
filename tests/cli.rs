@@ -4,8 +4,12 @@ use std::process::{Command, Output, Stdio};
 
 fn invoke(args: &[&str], stdin: &str) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_compact-plan"))
-        .args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
-        .spawn().unwrap();
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
     let mut pipe = child.stdin.take().unwrap();
     if !stdin.is_empty() {
         pipe.write_all(stdin.as_bytes()).unwrap();
@@ -16,13 +20,20 @@ fn invoke(args: &[&str], stdin: &str) -> Output {
 
 fn json(args: &[&str], stdin: &str) -> Value {
     let out = invoke(args, stdin);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     serde_json::from_slice(&out.stdout).unwrap()
 }
 
 #[test]
 fn sample_budget() {
-    let v = json(&["examples/events.jsonl", "--config", "examples/config.json"], "");
+    let v = json(
+        &["examples/events.jsonl", "--config", "examples/config.json"],
+        "",
+    );
     assert_eq!(v["summary"]["files_before"], 40);
     assert_eq!(v["summary"]["files_after"], 15);
     assert_eq!(v["summary"]["read_bytes"], 638 * 1048576);
@@ -57,9 +68,14 @@ fn refuse_to_replace_an_existing_file() {
 #[test]
 fn reject_bad_options_and_config() {
     for args in [
-        vec![], vec!["--other"], vec!["-", "-"], vec!["-", "--delta", "--delta"],
-        vec!["-", "--config"], vec!["-", "--config", "Cargo.toml"],
-        vec!["-", "--out", "--delta"], vec!["does-not-exist.jsonl"],
+        vec![],
+        vec!["--other"],
+        vec!["-", "-"],
+        vec!["-", "--delta", "--delta"],
+        vec!["-", "--config"],
+        vec!["-", "--config", "Cargo.toml"],
+        vec!["-", "--out", "--delta"],
+        vec!["does-not-exist.jsonl"],
     ] {
         let out = invoke(&args, "");
         assert_eq!(out.status.code(), Some(1));
@@ -70,7 +86,10 @@ fn reject_bad_options_and_config() {
 
 #[test]
 fn malformed_second_row_never_emits_partial_json() {
-    let out = invoke(&["-"], "{\"path\":\"a\",\"size_bytes\":1,\"partition\":{}}\n{");
+    let out = invoke(
+        &["-"],
+        "{\"path\":\"a\",\"size_bytes\":1,\"partition\":{}}\n{",
+    );
     assert!(!out.status.success());
     assert!(out.stdout.is_empty());
     assert!(String::from_utf8_lossy(&out.stderr).contains("line 2"));
@@ -83,4 +102,15 @@ fn help_and_version_are_available_without_input() {
         assert!(out.status.success());
         assert!(String::from_utf8_lossy(&out.stdout).contains("compact-plan"));
     }
+}
+
+#[test]
+fn html_keeps_untrusted_paths_inside_json() {
+    let input = r#"{"path":"</script><script>alert(1)</script>","size_bytes":1,"partition":{}}"#;
+    let output = invoke(&["-", "--html"], input);
+    assert!(output.status.success());
+    let html = String::from_utf8(output.stdout).unwrap();
+    assert!(!html.contains("<script>alert(1)"));
+    let embedded = html.split_once("id=\"data\">").unwrap().1.split_once("</script>").unwrap().0;
+    assert_eq!(serde_json::from_str::<Value>(embedded).unwrap(), json(&["-"], input));
 }

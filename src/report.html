@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Compaction plan | compact-plan</title>
+<style>
+:root{--ink:#162b39;--muted:#596c77;--line:#dce4e6;--green:#006954;--teal:#008771;--pale:#e6f6f0;--navy:#122c39;--paper:#f3f6f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,input,a{font:inherit;color:inherit}
+button,a{cursor:pointer}
+button{border:0;background:none;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #4182e1;outline-offset:-3px}
+main,.bar{width:min(1224px,92%);margin:auto}
+header{background:var(--navy);color:#f5ffff}
+.bar,.between,.brand,.top,.tabs,summary,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bar{height:64px}
+.brand{font:bold 18px ui-monospace,Consolas,monospace;letter-spacing:-.7px}
+a{display:flex;align-items:center;gap:8px;border:1px solid #64808e;border-radius:7px;padding:8px 14px;text-decoration:none;font-weight:600;font-size:13px}
+a:hover{background:#234553}
+.top{margin:31px 0 21px;flex-wrap:wrap}
+h1,h2,h3,p{margin:0}
+h1{letter-spacing:-1.1px;font-size:32px;line-height:1.2}
+h2{font-size:18px;letter-spacing:-.35px}
+.title{display:flex;align-items:center;gap:14px}
+.flag{font-size:11px;font-weight:700;letter-spacing:1.1px;color:var(--green);background:#d7efe8;padding:5px 9px;border-radius:5px}
+.subtitle,.muted,.legend{color:var(--muted)}
+.subtitle{font-size:14px}
+.stats,.workspace{display:grid;gap:18px}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:22px}
+.box{background:white;border:1px solid var(--line);border-radius:12px;min-width:0;box-shadow:0 2px 3px #0b303609}
+.stat{padding:20px 23px 19px}
+.label,.columns,.kicker{color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.1px}
+.big{font-weight:650;font-size:32px;letter-spacing:-1px;margin:5px 0 4px;line-height:1.23}
+.big small{color:var(--muted);font-size:17px;font-weight:500;letter-spacing:-.2px}
+.big span{color:#73949b;margin:0 7px;font-weight:400}
+.stat p{font-size:13px;color:var(--muted)}
+.stat strong{color:var(--green)}
+.meter{height:6px;border-radius:10px;background:#e2e9eb;overflow:hidden;margin-top:13px}
+.meter i{display:block;height:100%;background:var(--teal)}
+.stat:first-child .meter i{background:#315c7b}
+.stat:last-child .meter{display:flex;gap:3px}
+.stat:last-child .meter i{background:#277b9f;flex:1}
+.stat:last-child .meter i+i{background:#85bbd0}
+.workspace{grid-template-columns:minmax(0,1.86fr) minmax(335px,1fr);align-items:start}
+.list{overflow:hidden}
+.list>.between{padding:20px 22px 12px;flex-wrap:wrap}
+input{width:192px;max-width:100%;border:1px solid #c9d6db;border-radius:6px;padding:8px 11px;font-size:13px}
+.tabs{justify-content:flex-start;gap:22px;padding:0 22px;border-bottom:1px solid var(--line)}
+.tabs button{padding:9px 0 13px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
+.tabs b{display:inline-block;padding:1px 7px;background:#edf1f3;border-radius:12px;font-size:12px;margin-left:4px}
+.tabs [aria-pressed=true]{color:var(--green);border-color:var(--teal)}
+.tabs [aria-pressed=true] b{background:#d9f2e9}
+.columns,.row{display:grid;grid-template-columns:minmax(0,1.3fr) 56px minmax(0,1fr) 84px;align-items:center;text-align:left;gap:16px;padding:0 22px}
+.columns{height:38px;background:#f7f9fa;font-size:10px}
+.columns :last-child,.size{text-align:right}
+.columns :nth-child(2),.count{text-align:center}
+.row{width:100%;border-top:1px solid #e6ecee;min-height:53px;padding-block:11px}
+.row:hover{background:#f5faf9}
+.row[aria-pressed=true]{background:#e9f7f3;box-shadow:inset 4px 0 var(--teal)}
+.key{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550;font-size:13px}
+.count,.size,.key{font-variant-numeric:tabular-nums}
+.size{font-size:13px;font-weight:600}
+.stack{display:flex;width:100%;height:15px;background:repeating-linear-gradient(125deg,#e4ebed,#e4ebed 2px,#f4f7f8 2px,#f4f7f8 5px);border-radius:4px;overflow:hidden}
+.stack i{height:100%;box-shadow:inset -1.5px 0 white;background:var(--teal)}
+.stack i:nth-child(even){background:#42ae98}
+.deferred .stack i{background:#b87822}
+.deferred .stack i:nth-child(even){background:#dfa65a}
+.reason{font-size:12px;color:var(--muted)}
+#rows{max-height:432px;overflow:auto}
+.legend{justify-content:flex-start;padding:16px 22px;font-size:12px;flex-wrap:wrap;border-top:1px solid var(--line)}
+.legend span{display:flex;gap:7px;align-items:center}
+.swatch{width:12px;height:12px;background:var(--teal);border-radius:2px}
+.deferred .swatch{background:#b87822}
+.swatch.hatch{background:repeating-linear-gradient(125deg,#c4d1d6,#c4d1d6 2px,#f5f8f8 2px,#f5f8f8 4px)}
+#detail{padding:22px}
+.kicker{color:var(--green);margin-bottom:7px}
+#detail h2{overflow-wrap:anywhere}
+#detail .muted{font-size:13px;overflow-wrap:anywhere;margin:5px 0}
+#detail .stack{height:25px;margin:17px 0 8px}
+#detail .between{font-size:13px}
+h3{font-size:13px;font-weight:650;margin:21px 0 8px}
+#files{max-height:275px;overflow:auto}
+details{border-top:1px solid #e6ecee}
+summary{cursor:pointer;min-height:34px;font-size:12px;list-style:none;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary code{flex:1;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+summary:before{content:"›";color:#68828d;font:bold 17px monospace}
+details[open] summary:before{transform:rotate(90deg)}
+details p{font:12px/1.5 monospace;overflow-wrap:anywhere;color:var(--muted);padding:0 0 9px 16px}
+.note{background:#f2f6f7;border-radius:7px;font-size:13px;padding:13px;margin-top:16px;overflow-wrap:anywhere}
+.empty{padding:35px 22px;color:var(--muted)}
+#more{width:100%;padding:10px;color:var(--green);font-weight:600}
+[hidden]{display:none!important}
+footer{margin:20px 0 30px;color:var(--muted);font-size:12px}
+@media(max-width:980px){
+ .workspace{grid-template-columns:1fr}.stats{gap:10px}.stat{padding:16px}
+ .big{font-size:26px}.big small{font-size:14px}.top{margin:23px 0 18px}
+}
+@media(max-width:700px){
+ .bar{height:56px}.brand{font-size:15px;gap:7px}a{font-size:12px;padding:7px 10px}
+ h1{font-size:25px}.subtitle{font-size:12px}.top{gap:8px}.flag{font-size:10px}
+ .stats{grid-template-columns:1fr 1fr;margin-bottom:14px}.stat:first-child{grid-column:1/-1}
+ .stat{padding:13px}.stat:first-child .big{font-size:26px}.big{font-size:21px}
+ .big small{display:block;font-size:13px;margin-top:5px}.stat p{font-size:12px}.label{font-size:10px}
+ .list>.between,.tabs,.row,.columns,.legend{padding-inline:13px}.tabs{gap:15px}
+ .tabs button{font-size:12px}.tabs b{padding:1px 5px;margin:0}
+ .columns,.row{grid-template-columns:minmax(0,1fr) 45px 74px;gap:8px}
+ .row .stack,.reason{grid-column:1/-1;grid-row:2}.row .stack{height:9px}.columns :nth-child(3){display:none}
+ .list>.between input{width:100%}.legend{gap:8px;font-size:11px}#detail{padding:17px}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><svg width="29" height="28" viewBox="0 0 29 28" aria-hidden="true">
+    <path d="M1 3h5v22H1zm8 0h5v22H9z" fill="#60dbc0"/><path d="M17 3h11v22H17z" fill="#e0fff7"/>
+  </svg>compact-plan</div>
+  <a id="download" download="compact-report.json"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>Save JSON</a>
+</div></header>
+<main>
+  <div class="top"><div class="title"><h1>Compaction plan</h1><span class="flag">DRY RUN</span></div><p class="subtitle" id="scope"></p></div>
+  <noscript>Enable JavaScript to inspect this offline report.</noscript>
+  <section class="stats" aria-label="Snapshot totals">
+    <div class="box stat"><div class="label">Projected file count</div><div class="big" id="count"></div>
+      <p><strong id="reduction"></strong> <span id="saved"></span></p><div class="meter"><i id="reduced"></i></div></div>
+    <div class="box stat"><div class="label">Rewrite budget</div><div class="big" id="cost"></div>
+      <p id="remaining"></p><div class="meter" id="budget"><i id="used"></i></div></div>
+    <div class="box stat"><div class="label">Estimated I/O</div><div class="big" id="io"></div>
+      <p id="breakdown"></p><div class="meter" id="ioMeter"><i></i><i></i></div></div>
+  </section>
+  <section class="workspace" aria-label="Plan explorer">
+    <div class="box list" id="list">
+      <div class="between"><h2>Rewrite groups</h2><input id="filter" type="search" aria-label="Filter by partition or path" placeholder="Filter by partition or path"></div>
+      <div class="tabs" id="tabs" role="group" aria-label="Show groups by status"></div>
+      <div class="columns"><span>Partition</span><span>Files</span><span id="barLabel"></span><span>Size</span></div>
+      <div id="rows"></div><button id="more" hidden>Show more</button>
+      <div class="legend" id="legend"><span><i class="swatch"></i>Input file</span><span><i class="swatch hatch"></i>Unused capacity</span></div>
+    </div>
+    <aside class="box" id="detail" aria-live="polite"></aside>
+  </section>
+  <footer>Each selected group assumes one output file and unchanged compression. Actual size depends on the writer and data.</footer>
+</main>
+<script type="application/json" id="data">__PLAN_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const raw = $("data").textContent;
+const plan = JSON.parse(raw);
+const s = plan.summary, cfg = plan.config, budget = cfg.max_rewrite_bytes;
+const format = new Intl.NumberFormat("en-US", {maximumFractionDigits: 2});
+const size = value => {
+  let unit = 0;
+  while (value >= 1024 && unit < 6) { value /= 1024; unit++; }
+  return format.format(value) + " " + ["B","KiB","MiB","GiB","TiB","PiB","EiB"][unit];
+};
+function node(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function ratio(n, d) { return (d ? n / d * 100 : 0) + "%"; }
+function plural(n, label) { return format.format(n) + " " + label + (n === 1 ? "" : "s"); }
+$("download").href = URL.createObjectURL(new Blob([raw, "\n"], {type:"application/json"}));
+$("scope").textContent = [plural(s.partitions,"partition"), size(cfg.target_bytes) + " target",
+  size(cfg.max_input_bytes) + " input limit"].join("   ·   ");
+$("count").append(format.format(s.files_before), node("span","→"),format.format(s.files_after));
+$("reduction").textContent = format.format(100 * s.files_removed / (s.files_before || 1)) + "% fewer";
+$("saved").textContent = "across " + plural(plan.selected.length,"rewrite");
+$("reduced").style.width = ratio(s.files_removed, s.files_before);
+$("cost").append(size(s.read_bytes), node("small",budget === null ? " read" : " / " + size(budget)));
+$("remaining").textContent = (budget === null ? "No cap" : size(budget - s.read_bytes) + " left") +
+  " · " + plural(plan.deferred.length, "group") + " deferred";
+$("budget").hidden = budget === null;
+$("used").style.width = ratio(s.read_bytes, budget);
+$("io").textContent = size(s.estimated_io_bytes);
+$("ioMeter").hidden = !s.estimated_io_bytes;
+$("breakdown").textContent = size(s.read_bytes) + " read + " + size(s.estimated_write_bytes) + " write";
+
+const reasons = {
+  deletion_vector: "Deletion vector", empty: "Empty file", at_or_above_target: "At or above target",
+  above_input_limit: "Above input limit", budget_too_small: "Budget too small", singleton: "No packing partner"
+};
+const groups = {
+  selected: plan.selected,
+  deferred: plan.deferred,
+  skipped: plan.skipped.map(({file,reason}) => ({
+    partition:file.partition, bytes:file.size_bytes, files:[file], reason
+  }))
+};
+let mode = Object.keys(groups).find(k => groups[k].length) || "selected";
+let limit = 60;
+function key(g, full = false) {
+  return Object.entries(g.partition).map(([k,v]) =>
+    (full ? k + "=" : "") + (v === null ? "null" : v === "" || v === "null" || full ? JSON.stringify(v) : v)
+  ).join(" / ") || "Unpartitioned";
+}
+function stack(g) {
+  const bar = node("span", undefined, "stack");
+  bar.setAttribute("aria-label",format.format(100 * g.bytes / cfg.target_bytes) + "% full");
+  const append = (bytes, title) => {
+    const block = node("i");
+    block.style.width = ratio(bytes, cfg.target_bytes);
+    block.title = title + " · " + size(bytes);
+    bar.append(block);
+  };
+  for (const f of g.files.slice(0, 40)) append(f.size_bytes, f.path);
+  if (g.files.length > 40) {
+    append(g.files.slice(40).reduce((n,f) => n + f.size_bytes, 0),"Remaining inputs");
+  }
+  return bar;
+}
+function inspect(g, index, button) {
+  for (const row of $("rows").children) row.setAttribute("aria-pressed",String(row === button));
+  const aside = $("detail");
+  aside.className = "box " + mode;
+  aside.replaceChildren(node("div", mode === "skipped" ? "Skipped file" : mode + " group " + String(index+1).padStart(2,"0"),"kicker"),
+    node("h2",key(g)),node("p",key(g,true),"muted"));
+  if (g.reason) {
+    aside.append(node("p",reasons[g.reason] + " · " + size(g.bytes) + " left in place.","note"));
+  } else {
+    const line = node("div",undefined,"between");
+    line.append(node("strong",size(g.bytes) + " of " + size(cfg.target_bytes)),
+      node("span",format.format(100 * g.bytes / cfg.target_bytes) + "% full"));
+    aside.append(stack(g),line);
+    if (mode === "deferred") aside.append(node("p","The entire group would exceed the remaining budget.","note"));
+  }
+  const list = node("div");
+  list.id = "files";
+  aside.append(node("h3",g.reason ? "Source file" : plural(g.files.length,"input file") + " → 1 output"),list);
+  let start = 0;
+  function addFiles() {
+    for (const f of g.files.slice(start,start+100)) {
+      const item = node("details"), label = node("summary");
+      label.append(node("code",f.path.split("/").pop() || f.path),node("span",size(f.size_bytes)));
+      label.title = f.path;
+      item.append(label,node("p",f.path));
+      list.append(item);
+    }
+    start += 100;
+    if (start < g.files.length) {
+      const next = node("button","Show more files");
+      next.onclick = () => { next.remove(); addFiles(); };
+      list.append(next);
+    }
+  }
+  addFiles();
+}
+function render(reset = true) {
+  if (reset) { limit = 60; $("rows").scrollTop = 0; }
+  const search = $("filter").value.toLowerCase().trim();
+  $("rows").replaceChildren();
+  $("list").className = "box list " + mode;
+  $("barLabel").textContent = mode === "skipped" ? "Reason" : "Target fill";
+  $("legend").hidden = mode === "skipped";
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  let shown = 0;
+  $("more").hidden = true;
+  for (const [i,g] of groups[mode].entries()) {
+    if (search && !key(g,true).toLowerCase().includes(search) &&
+        !g.files.some(f => f.path.toLowerCase().includes(search))) continue;
+    if (shown >= limit) { $("more").hidden = false; break; }
+    const b = node("button",undefined,"row");
+    b.title = key(g,true);
+    b.setAttribute("aria-pressed","false");
+    b.append(node("span",key(g),"key"),node("span",g.files.length,"count"),
+      g.reason ? node("span",reasons[g.reason],"reason") : stack(g),node("span",size(g.bytes),"size"));
+    b.onclick = () => inspect(g,i,b);
+    $("rows").append(b);
+    if (!shown) inspect(g,i,b);
+    shown++;
+  }
+  if (!shown) {
+    $("rows").append(node("p",search ? "No matches in this view." : "No entries in this view.","empty"));
+    $("detail").replaceChildren(node("p",search ? "Clear the filter or select another status." : "No files to inspect.","muted"));
+  }
+}
+for (const [k,items] of Object.entries(groups)) {
+  const b = node("button",k[0].toUpperCase() + k.slice(1));
+  b.append(node("b",format.format(items.length)));
+  b.dataset.mode = k;
+  b.onclick = () => { mode = k; render(); };
+  $("tabs").append(b);
+}
+$("filter").oninput = () => render();
+$("more").onclick = () => { limit += 60; render(false); };
+render();
+</script>
+</body>
+</html>
