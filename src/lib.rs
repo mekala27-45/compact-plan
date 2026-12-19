@@ -108,7 +108,9 @@ fn exclusion(file: &File, config: Config, capacity: u64) -> Option<Reason> {
 
 fn pack(key: Partition, mut inputs: Vec<Input>, capacity: u64) -> Vec<Group> {
     inputs.sort_unstable_by(|a, b| {
-        b.size_bytes.cmp(&a.size_bytes).then_with(|| a.path.cmp(&b.path))
+        b.size_bytes
+            .cmp(&a.size_bytes)
+            .then_with(|| a.path.cmp(&b.path))
     });
     let mut groups: Vec<Group> = Vec::new();
     // Remaining capacity selects the tightest fit. Creation order breaks ties.
@@ -121,7 +123,11 @@ fn pack(key: Partition, mut inputs: Vec<Input>, capacity: u64) -> Vec<Group> {
                 entry.1
             }
             None => {
-                groups.push(Group { partition: key.clone(), files: Vec::new(), bytes: 0 });
+                groups.push(Group {
+                    partition: key.clone(),
+                    files: Vec::new(),
+                    bytes: 0,
+                });
                 groups.len() - 1
             }
         };
@@ -156,9 +162,14 @@ pub fn plan(files: Vec<File>, config: Config) -> Result<Plan, String> {
         if file.partition.keys().any(|k| k.trim().is_empty())
             || file.partition.keys().ne(files[0].partition.keys())
         {
-            return Err(format!("invalid or inconsistent partition keys at {:?}", file.path));
+            return Err(format!(
+                "invalid or inconsistent partition keys at {:?}",
+                file.path
+            ));
         }
-        total_bytes = total_bytes.checked_add(file.size_bytes).ok_or("snapshot byte total exceeds u64")?;
+        total_bytes = total_bytes
+            .checked_add(file.size_bytes)
+            .ok_or("snapshot byte total exceeds u64")?;
     }
     drop(paths);
     let budget = config.max_rewrite_bytes.unwrap_or(u64::MAX);
@@ -170,7 +181,10 @@ pub fn plan(files: Vec<File>, config: Config) -> Result<Plan, String> {
         if let Some(reason) = exclusion(&file, config, capacity) {
             skipped.push(Skipped { file, reason });
         } else {
-            bucket.push(Input { path: file.path, size_bytes: file.size_bytes });
+            bucket.push(Input {
+                path: file.path,
+                size_bytes: file.size_bytes,
+            });
         }
     }
     let partitions = by_key.len();

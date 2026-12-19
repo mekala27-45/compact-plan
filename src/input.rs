@@ -71,7 +71,10 @@ pub fn read_manifest(mut source: impl BufRead, format: Format) -> Result<Vec<Fil
     let mut bytes = Vec::new();
     for line in 1usize.. {
         bytes.clear();
-        let n = source.by_ref().take((LIMIT + 1) as u64).read_until(b'\n', &mut bytes)
+        let n = source
+            .by_ref()
+            .take((LIMIT + 1) as u64)
+            .read_until(b'\n', &mut bytes)
             .map_err(|error| format!("line {line}: {error}"))?;
         if n == 0 {
             break;

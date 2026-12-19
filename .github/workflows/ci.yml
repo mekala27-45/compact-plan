@@ -29,3 +29,8 @@ jobs:
           echo END_FORMAT
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --all-targets
+      - run: cargo build --locked --release --bin compact-plan --example throughput
+      - name: Compare plans with a linear scan of every open bin
+        run: python3 verification/oracle.py target/release/compact-plan
+      - name: Measure planning throughput
+        run: target/release/examples/throughput

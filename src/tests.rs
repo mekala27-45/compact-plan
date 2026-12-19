@@ -1,16 +1,24 @@
 use super::*;
 
 fn config(target: u64, budget: Option<u64>) -> Config {
-    Config { target_bytes: target, max_input_bytes: target, max_rewrite_bytes: budget }
+    Config {
+        target_bytes: target,
+        max_input_bytes: target,
+        max_rewrite_bytes: budget,
+    }
 }
 
 fn batch(key: &str, sizes: &[u64]) -> Vec<File> {
-    sizes.iter().enumerate().map(|(i, &size_bytes)| File {
-        path: format!("{key}/{i}.parquet"),
-        partition: Partition::from([("key".into(), Some(key.into()))]),
-        size_bytes,
-        has_deletion_vector: false,
-    }).collect()
+    sizes
+        .iter()
+        .enumerate()
+        .map(|(i, &size_bytes)| File {
+            path: format!("{key}/{i}.parquet"),
+            partition: Partition::from([("key".into(), Some(key.into()))]),
+            size_bytes,
+            has_deletion_vector: false,
+        })
+        .collect()
 }
 
 fn run(sizes: &[u64]) -> Plan {
@@ -129,13 +137,16 @@ fn full_width_byte_totals() {
     let cfg = config(u64::MAX, None);
     let p = plan(batch("a", &[u64::MAX - 1, 1]), cfg).unwrap();
     assert_eq!(p.summary.estimated_io_bytes, u128::from(u64::MAX) * 2);
-    assert!(serde_json::to_string(&p).unwrap().contains("36893488147419103230"));
+    assert!(serde_json::to_string(&p)
+        .unwrap()
+        .contains("36893488147419103230"));
     assert!(plan(batch("a", &[u64::MAX, 1]), cfg).is_err());
 }
 
 #[test]
 fn delta_ignores_stats_but_excludes_deletion_vectors() {
-    let data = br#"{"add":{"path":"a","size":12,"partitionValues":{},"stats":"{}","deletionVector":{}}}
+    let data =
+        br#"{"add":{"path":"a","size":12,"partitionValues":{},"stats":"{}","deletionVector":{}}}
 {"add":{"path":"b","size":13,"partitionValues":{},"deletionVector":null}}"#;
     let files = read_manifest(&data[..], Format::DeltaAdds).unwrap();
     assert!(files[0].has_deletion_vector);
@@ -159,5 +170,7 @@ fn physical_line_numbers_and_bounded_rows() {
     let err = read_manifest(b"\r\n  \n{}" as &[u8], Format::Manifest).unwrap_err();
     assert!(err.starts_with("line 3:"));
     let big = vec![b' '; (1 << 20) + 1];
-    assert!(read_manifest(&big[..], Format::Manifest).unwrap_err().contains("1 MiB"));
+    assert!(read_manifest(&big[..], Format::Manifest)
+        .unwrap_err()
+        .contains("1 MiB"));
 }
